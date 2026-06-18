@@ -6,13 +6,13 @@ description: Data source selection decision tree. Load this skill BEFORE any bac
 
 ## Data Source Overview
 
-| Source | Markets | Auth Required | Network | Skill |
-|--------|---------|---------------|---------|-------|
-| tushare | A-shares, funds, futures, macro | Yes (`TUSHARE_TOKEN`) | China network | tushare |
-| akshare | A-shares, US, HK, futures, macro, forex | No | Unrestricted | akshare |
-| yfinance | US stocks, HK stocks, ETFs | No | Needs Yahoo Finance access | yfinance |
-| okx | Crypto (OKX exchange) | No | Needs okx.com access | okx-market |
-| ccxt | Crypto (100+ exchanges) | No | Needs exchange access | ccxt |
+| Source   | Markets                                 | Auth Required         | Network                    | Skill      |
+| -------- | --------------------------------------- | --------------------- | -------------------------- | ---------- |
+| tushare  | A-shares, funds, futures, macro         | Yes (`TUSHARE_TOKEN`) | China network              | tushare    |
+| akshare  | A-shares, US, HK, futures, macro, forex | No                    | Unrestricted               | akshare    |
+| yfinance | US stocks, HK stocks, ETFs              | No                    | Needs Yahoo Finance access | yfinance   |
+| okx      | Crypto (OKX exchange)                   | No                    | Needs okx.com access       | okx-market |
+| ccxt     | Crypto (100+ exchanges)                 | No                    | Needs exchange access      | ccxt       |
 
 ## Decision Tree
 
@@ -45,14 +45,14 @@ You do NOT need to specify a concrete data source in config.json unless the user
 
 ## Symbol Format Reference
 
-| Market | Format | Examples |
-|--------|--------|---------|
-| A-shares | `NNNNNN.SZ/SH/BJ` | 000001.SZ, 600000.SH |
-| US stocks | `TICKER.US` | AAPL.US, MSFT.US |
-| HK stocks | `NNN(N).HK` | 700.HK, 9988.HK |
-| Crypto | `SYMBOL-USDT` | BTC-USDT, ETH-USDT |
-| Futures | `XXNNNN.EXCHANGE` | CU2406.SHFE |
-| Forex | `XXX/YYY` | USD/CNY, EUR/USD |
+| Market    | Format            | Examples             |
+| --------- | ----------------- | -------------------- |
+| A-shares  | `NNNNNN.SZ/SH/BJ` | 000001.SZ, 600000.SH |
+| US stocks | `TICKER.US`       | AAPL.US, MSFT.US     |
+| HK stocks | `NNN(N).HK`       | 700.HK, 9988.HK      |
+| Crypto    | `SYMBOL-USDT`     | BTC-USDT, ETH-USDT   |
+| Futures   | `XXNNNN.EXCHANGE` | CU2406.SHFE          |
+| Forex     | `XXX/YYY`         | USD/CNY, EUR/USD     |
 
 ## Fallback Chain (Runner Layer)
 
@@ -67,3 +67,16 @@ User requests 000001.SZ (A-share)
 ```
 
 This is transparent to the user — they just see results.
+
+## A-Share Extended Data (Non-OHLCV)
+
+The decision tree above covers **K-line / OHLCV** sourcing. For A-share **research / news / filings / capital-flow signals** (data the loader layer does NOT provide), use the `a-share-research` skill — 6 tools, free, zero Tushare token:
+
+- **Realtime valuation / quote** (PE·PB·market cap) → `astock_quote` (Tencent)
+- **Fundamentals / financial statements** (free, no token) → `astock_fundamentals` (Sina 三表 + mootdx snapshot)
+- **Research / consensus EPS** → `astock_research`
+- **Stock & global news** → `astock_news`
+- **Official announcements / insider transactions** → `astock_filings` (cninfo + Eastmoney)
+- **Signals / capital flow** (dragon-tiger, lockup, fund-flow, northbound, concept, hot, industry) → `astock_signals`
+
+> When the user needs A-share data **other than historical K-line**, load `a-share-research`. Historical OHLCV still goes through `get_market_data` (loader layer) per the priority list above. Fundamentals have **dual sources**: `tushare_fundamentals` (strict PIT for backtest) and `astock_fundamentals` (free, for research display) — both coexist.

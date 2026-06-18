@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import { useTranslation } from "react-i18next";
 import { memo, useState, useCallback } from "react";
 import { X, Copy, Check, ExternalLink } from "lucide-react";
 
@@ -7,7 +7,10 @@ interface Props {
   onClose: () => void;
 }
 
-export const PineScriptViewer = memo(function PineScriptViewer({ code, onClose }: Props) {
+export const PineScriptViewer = memo(function PineScriptViewer({
+  code,
+  onClose,
+}: Props) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
 
@@ -30,7 +33,10 @@ export const PineScriptViewer = memo(function PineScriptViewer({ code, onClose }
   }, [code]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+      onClick={onClose}
+    >
       <div
         className="relative w-full max-w-3xl max-h-[80vh] mx-4 rounded-xl border bg-background shadow-2xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
@@ -38,15 +44,23 @@ export const PineScriptViewer = memo(function PineScriptViewer({ code, onClose }
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold">{t("pineViewer.pineScript")}</span>
-            <span className="text-xs text-muted-foreground">strategy.pine</span>
+            <span className="text-sm font-semibold">
+              {t("pineViewer.pineScript")}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {t("pineViewer.filename")}
+            </span>
           </div>
           <div className="flex items-center gap-1.5">
             <button
               onClick={handleCopy}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary text-primary-foreground hover:opacity-90 transition-opacity"
             >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
               {copied ? t("pineViewer.copied") : t("pineViewer.copy")}
             </button>
             <a
@@ -56,7 +70,7 @@ export const PineScriptViewer = memo(function PineScriptViewer({ code, onClose }
               className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               <ExternalLink className="h-3 w-3" />
-              Docs
+              {t("pineViewer.docs")}
             </a>
             <button
               onClick={onClose}

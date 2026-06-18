@@ -1,4 +1,4 @@
-import i18n from '@/i18n';
+import i18n from "@/i18n";
 import { useState } from "react";
 import { BarChart3 } from "lucide-react";
 import { CorrelationMatrix } from "@/components/charts/CorrelationMatrix";
@@ -6,7 +6,7 @@ import { CorrelationMatrix } from "@/components/charts/CorrelationMatrix";
 const WINDOWS = [30, 60, 90, 180, 365] as const;
 
 export function Correlation() {
-  const [codes, setCodes] = useState("BTC-USDT,ETH-USDT,SPY,AAPL");
+  const [codes, setCodes] = useState(i18n.t("correlation.defaultAssets"));
   const [days, setDays] = useState<number>(90);
   const [method, setMethod] = useState<"pearson" | "spearman">("pearson");
   const [loading, setLoading] = useState(false);
@@ -20,12 +20,16 @@ export function Correlation() {
     setLoading(true);
     try {
       const result = await request<{ labels: string[]; matrix: number[][] }>(
-        `/correlation?codes=${encodeURIComponent(codes)}&days=${days}&method=${method}`
+        `/correlation?codes=${encodeURIComponent(
+          codes
+        )}&days=${days}&method=${method}`
       );
       setLabels(result.labels);
       setMatrix(result.matrix);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to compute correlation");
+      setError(
+        e instanceof Error ? e.message : i18n.t("correlation.computeFailed")
+      );
     } finally {
       setLoading(false);
     }
@@ -42,22 +46,26 @@ export function Correlation() {
       {/* Controls */}
       <div className="flex flex-col gap-4 border rounded-lg p-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium">{i18n.t("correlation.assetCodes")}</label>
+          <label className="text-sm font-medium">
+            {i18n.t("correlation.assetCodes")}
+          </label>
           <input
             type="text"
             value={codes}
             onChange={(e) => setCodes(e.target.value)}
-            placeholder="BTC-USDT,ETH-USDT,SPY"
+            placeholder={i18n.t("correlation.placeholder")}
             className="w-full px-3 py-2 rounded-md border bg-background text-sm"
           />
           <p className="text-xs text-muted-foreground">
-            Comma-separated ticker symbols, e.g. BTC-USDT,ETH-USDT,AAPL,SPY
+            {i18n.t("correlation.assetCodesHint")}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-4">
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">{i18n.t("correlation.windowDays")}</label>
+            <label className="text-sm font-medium">
+              {i18n.t("correlation.windowDays")}
+            </label>
             <div className="flex gap-1.5">
               {WINDOWS.map((w) => (
                 <button
@@ -69,14 +77,16 @@ export function Correlation() {
                       : "border-muted-foreground/30 hover:border-primary"
                   }`}
                 >
-                  {w}d
+                  {`${w}${i18n.t("correlation.windowSuffix")}`}
                 </button>
               ))}
             </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium">{i18n.t("correlation.method")}</label>
+            <label className="text-sm font-medium">
+              {i18n.t("correlation.method")}
+            </label>
             <div className="flex gap-1.5">
               {(["pearson", "spearman"] as const).map((m) => (
                 <button
@@ -100,7 +110,9 @@ export function Correlation() {
           disabled={loading}
           className="self-start px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
         >
-          {loading ? i18n.t("correlation.loading") : i18n.t("correlation.compute")}
+          {loading
+            ? i18n.t("correlation.loading")
+            : i18n.t("correlation.compute")}
         </button>
       </div>
 
@@ -112,7 +124,9 @@ export function Correlation() {
       )}
 
       {/* Chart */}
-      {labels.length > 0 && <CorrelationMatrix labels={labels} matrix={matrix} height={520} />}
+      {labels.length > 0 && (
+        <CorrelationMatrix labels={labels} matrix={matrix} height={520} />
+      )}
     </div>
   );
 }
@@ -129,7 +143,9 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     try {
       const body = await res.json();
       detail = body.detail || body.message || detail;
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     throw new Error(detail);
   }
   const text = await res.text();

@@ -1,5 +1,6 @@
-import i18n from '@/i18n';
 import { memo, useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import {
   Activity,
   Power,
@@ -38,46 +39,94 @@ function formatUsd(value: number | undefined): string {
   return `$${value.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 }
 
-function formatRelative(value: string | number | null | undefined): string {
-  if (value == null || value === "") return "never";
-  const then = typeof value === "number"
-    ? (value < 1_000_000_000_000 ? value * 1000 : value)
-    : new Date(value).getTime();
-  if (!Number.isFinite(then)) return "unknown";
+function formatRelative(
+  value: string | number | null | undefined,
+  t: TFunction
+): string {
+  if (value == null || value === "") return t("runnerStatus.never");
+  const then =
+    typeof value === "number"
+      ? value < 1_000_000_000_000
+        ? value * 1000
+        : value
+      : new Date(value).getTime();
+  if (!Number.isFinite(then)) return t("runnerStatus.unknown");
   const deltaSec = Math.round((Date.now() - then) / 1000);
-  if (deltaSec < 0) return "just now";
-  if (deltaSec < 60) return `${deltaSec}s ago`;
-  if (deltaSec < 3600) return `${Math.floor(deltaSec / 60)}m ago`;
-  if (deltaSec < 86_400) return `${Math.floor(deltaSec / 3600)}h ago`;
-  return `${Math.floor(deltaSec / 86_400)}d ago`;
+  if (deltaSec < 0) return t("runnerStatus.justNow");
+  if (deltaSec < 60) return t("runnerStatus.agoSecond", { count: deltaSec });
+  if (deltaSec < 3600)
+    return t("runnerStatus.agoMinute", { count: Math.floor(deltaSec / 60) });
+  if (deltaSec < 86_400)
+    return t("runnerStatus.agoHour", { count: Math.floor(deltaSec / 3600) });
+  return t("runnerStatus.agoDay", { count: Math.floor(deltaSec / 86_400) });
 }
 
-function formatCountdown(iso: string | undefined): { label: string; expired: boolean; soon: boolean } {
+function formatCountdown(
+  iso: string | undefined,
+  t: TFunction
+): { label: string; expired: boolean; soon: boolean } {
   if (!iso) return { label: "—", expired: false, soon: false };
   const target = new Date(iso).getTime();
-  if (!Number.isFinite(target)) return { label: "unknown", expired: false, soon: false };
+  if (!Number.isFinite(target))
+    return { label: t("runnerStatus.unknown"), expired: false, soon: false };
   const deltaSec = Math.round((target - Date.now()) / 1000);
-  if (deltaSec <= 0) return { label: "expired", expired: true, soon: false };
+  if (deltaSec <= 0)
+    return { label: t("runnerStatus.expired"), expired: true, soon: false };
   const days = Math.floor(deltaSec / 86_400);
   const hours = Math.floor((deltaSec % 86_400) / 3600);
   const minutes = Math.floor((deltaSec % 3600) / 60);
   const soon = deltaSec < 86_400;
-  if (days > 0) return { label: `${days}d ${hours}h`, expired: false, soon };
-  if (hours > 0) return { label: `${hours}h ${minutes}m`, expired: false, soon };
-  return { label: `${minutes}m`, expired: false, soon };
+  if (days > 0) {
+    return {
+      label: t("runnerStatus.countdownDay", { days, hours }),
+      expired: false,
+      soon,
+    };
+  }
+  if (hours > 0) {
+    return {
+      label: t("runnerStatus.countdownHour", { hours, minutes }),
+      expired: false,
+      soon,
+    };
+  }
+  return {
+    label: t("runnerStatus.countdownMinute", { minutes }),
+    expired: false,
+    soon,
+  };
 }
 
-function summarizeLimits(limits: LiveMandateLimits | undefined): string {
+function summarizeLimits(
+  limits: LiveMandateLimits | undefined,
+  t: TFunction
+): string {
   if (!limits) return "";
   const parts: string[] = [];
-  if (limits.max_order_notional_usd != null) parts.push(`≤${formatUsd(limits.max_order_notional_usd)}/order`);
-  if (limits.max_trades_per_day != null) parts.push(`${limits.max_trades_per_day}/day`);
-  if (limits.max_leverage != null) parts.push(limits.max_leverage <= 1 ? "no leverage" : `${limits.max_leverage}×`);
+  if (limits.max_order_notional_usd != null) {
+    parts.push(
+      t("mandate.maxOrderShort", {
+        value: formatUsd(limits.max_order_notional_usd),
+      })
+    );
+  }
+  if (limits.max_trades_per_day != null) {
+    parts.push(
+      t("mandate.dailyCapShort", { value: limits.max_trades_per_day })
+    );
+  }
+  if (limits.max_leverage != null) {
+    parts.push(
+      limits.max_leverage <= 1
+        ? t("mandate.noLeverage")
+        : `${limits.max_leverage}×`
+    );
+  }
   return parts.join(" · ");
 }
 
-function fallbackAuthorizeInstruction(): string {
-  return "Run `vibe-trading connector list`, choose the broker profile, then run `vibe-trading connector authorize <profile>` from the desktop session that will hold the broker connection.";
+function fallbackAuthorizeInstruction(t: TFunction): string {
+  return t("runnerStatus.fallbackAuthorizeInstruction");
 }
 
 function BrokerRow({
@@ -89,25 +138,34 @@ function BrokerRow({
   halted: boolean;
   onRefresh: () => void;
 }) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const [authorizeHint, setAuthorizeHint] = useState<LiveAuthorizeResponse | null>(null);
+  const [authorizeHint, setAuthorizeHint] =
+    useState<LiveAuthorizeResponse | null>(null);
   const [authorizeFailed, setAuthorizeFailed] = useState(false);
   const brokerKey = broker.auth.broker;
   const authorized = broker.auth.oauth_token_present;
   const runnerAlive = broker.runner?.alive ?? false;
   const mandate = broker.mandate ?? null;
-  const countdown = formatCountdown(mandate?.expires_at);
-  const authorizeInstruction = authorizeHint?.instruction
-    ?? (authorizeFailed ? fallbackAuthorizeInstruction() : "Loading connector authorization instructions...");
-  const authorizeNote = "The connector channel stays read-only until OAuth succeeds and a mandate is committed.";
+  const countdown = formatCountdown(mandate?.expires_at, t);
+  const authorizeInstruction =
+    authorizeHint?.instruction ??
+    (authorizeFailed
+      ? fallbackAuthorizeInstruction(t)
+      : t("runnerStatus.loadingInstructions"));
+  const authorizeNote = t("runnerStatus.authorizeNote");
 
   useEffect(() => {
     let cancelled = false;
     setAuthorizeHint(null);
     setAuthorizeFailed(false);
-    if (authorized || !brokerKey) return () => { cancelled = true; };
+    if (authorized || !brokerKey)
+      return () => {
+        cancelled = true;
+      };
 
-    api.authorizeLive(brokerKey)
+    api
+      .authorizeLive(brokerKey)
       .then((response) => {
         if (!cancelled) setAuthorizeHint(response);
       })
@@ -115,7 +173,9 @@ function BrokerRow({
         if (!cancelled) setAuthorizeFailed(true);
       });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [authorized, brokerKey]);
 
   const toggleRunner = useCallback(async () => {
@@ -124,33 +184,43 @@ function BrokerRow({
     try {
       if (runnerAlive) {
         await api.stopLiveRunner(brokerKey);
-        toast.success(`Runner stopped for ${brokerKey}`);
+        toast.success(
+          t("runnerStatus.runnerStoppedFor", { broker: brokerKey })
+        );
       } else {
         await api.startLiveRunner(brokerKey);
-        toast.success(`Runner started for ${brokerKey}`);
+        toast.success(
+          t("runnerStatus.runnerStartedFor", { broker: brokerKey })
+        );
       }
       onRefresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Runner control failed.");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : t("runnerStatus.runnerControlFailed")
+      );
     } finally {
       setBusy(false);
     }
-  }, [brokerKey, busy, runnerAlive, onRefresh]);
+  }, [brokerKey, busy, runnerAlive, onRefresh, t]);
 
   return (
     <div className="grid gap-2 rounded-lg border bg-muted/20 p-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-xs font-semibold capitalize text-foreground">{brokerKey}</span>
+          <span className="truncate text-xs font-semibold capitalize text-foreground">
+            {brokerKey}
+          </span>
           {authorized ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
               <ShieldCheck className="h-2.5 w-2.5" />
-              Authorized
+              {t("runnerStatus.authorized")}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
               <CircleSlash className="h-2.5 w-2.5" />
-              Not connected
+              {t("runnerStatus.notConnected")}
             </span>
           )}
         </div>
@@ -163,7 +233,7 @@ function BrokerRow({
         <div className="grid gap-1.5 rounded-md border border-dashed border-primary/30 bg-primary/5 p-2">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-primary">
             <PlugZap className="h-3 w-3 shrink-0" />
-            Connect this profile to enable connector runtime
+            {t("runnerStatus.connectProfile")}
           </div>
           <p className="text-[10px] leading-relaxed text-muted-foreground">
             {authorizeInstruction}
@@ -179,20 +249,34 @@ function BrokerRow({
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-md border bg-background/60 p-2">
               <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                <CircleDot className={["h-2.5 w-2.5", runnerAlive ? "text-emerald-500" : "text-muted-foreground"].join(" ")} />
-                Runner
+                <CircleDot
+                  className={[
+                    "h-2.5 w-2.5",
+                    runnerAlive ? "text-emerald-500" : "text-muted-foreground",
+                  ].join(" ")}
+                />
+                {t("runnerStatus.runner")}
               </div>
-              <div className={["mt-0.5 text-xs font-semibold", runnerAlive ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"].join(" ")}>
-                {runnerAlive ? "Running" : "Stopped"}
+              <div
+                className={[
+                  "mt-0.5 text-xs font-semibold",
+                  runnerAlive
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-muted-foreground",
+                ].join(" ")}
+              >
+                {runnerAlive
+                  ? t("runnerStatus.runnerRunning")
+                  : t("runnerStatus.runnerStopped")}
               </div>
             </div>
             <div className="rounded-md border bg-background/60 p-2">
               <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <Activity className="h-2.5 w-2.5" />
-                Last tick
+                {t("runnerStatus.lastTick")}
               </div>
               <div className="mt-0.5 text-xs font-medium text-foreground">
-                {formatRelative(broker.runner?.last_tick)}
+                {formatRelative(broker.runner?.last_tick, t)}
               </div>
             </div>
           </div>
@@ -202,7 +286,7 @@ function BrokerRow({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                   <ShieldCheck className="h-2.5 w-2.5" />
-                  Active mandate
+                  {t("runnerStatus.activeMandate")}
                 </div>
                 {mandate.expires_at && (
                   <span
@@ -211,23 +295,28 @@ function BrokerRow({
                       countdown.expired
                         ? "bg-destructive/10 text-destructive"
                         : countdown.soon
-                          ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                          : "bg-muted text-muted-foreground",
+                        ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                        : "bg-muted text-muted-foreground",
                     ].join(" ")}
-                    title={`Expires ${new Date(mandate.expires_at).toLocaleString()}`}
+                    title={t("runnerStatus.expiresAt", {
+                      time: new Date(mandate.expires_at).toLocaleString(),
+                    })}
                   >
                     <Clock className="h-2.5 w-2.5" />
-                    {countdown.expired ? "expired" : `expires in ${countdown.label}`}
+                    {countdown.expired
+                      ? t("runnerStatus.expired")
+                      : t("runnerStatus.expiresIn", { time: countdown.label })}
                   </span>
                 )}
               </div>
               <div className="mt-0.5 font-mono text-[11px] text-foreground">
-                {summarizeLimits(mandate.limits) || "limits unavailable"}
+                {summarizeLimits(mandate.limits, t) ||
+                  t("runnerStatus.limitsUnavailable")}
               </div>
             </div>
           ) : (
             <div className="rounded-md border border-dashed bg-background/40 p-2 text-[10px] text-muted-foreground">
-              No active mandate. Ask the agent to propose one, then commit it before starting the connector runtime.
+              {t("runnerStatus.noActiveMandate")}
             </div>
           )}
 
@@ -235,11 +324,13 @@ function BrokerRow({
             {halted ? (
               <span className="inline-flex items-center gap-1 text-[10px] font-medium text-destructive">
                 <OctagonX className="h-3 w-3" />
-                Halted — runner controls disabled
+                {t("runnerStatus.haltedControlsDisabled")}
               </span>
             ) : (
               <span className="text-[10px] text-muted-foreground">
-                {runnerAlive ? "Runtime active inside mandate" : "Idle"}
+                {runnerAlive
+                  ? t("runnerStatus.runtimeActive")
+                  : t("runnerStatus.idle")}
               </span>
             )}
             <button
@@ -252,10 +343,20 @@ function BrokerRow({
                   ? "border-destructive/40 text-destructive hover:bg-destructive/10"
                   : "border-primary/40 text-primary hover:bg-primary/10",
               ].join(" ")}
-              title={runnerAlive ? "Stop the persistent runner" : "Start the persistent runner"}
+              title={
+                runnerAlive
+                  ? t("runnerStatus.stopRunnerTooltip")
+                  : t("runnerStatus.startRunnerTooltip")
+              }
             >
-              {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Power className="h-3 w-3" />}
-              {runnerAlive ? "Stop runner" : "Start runner"}
+              {busy ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : (
+                <Power className="h-3 w-3" />
+              )}
+              {runnerAlive
+                ? t("runnerStatus.stopRunner")
+                : t("runnerStatus.startRunner")}
             </button>
           </div>
         </>
@@ -275,7 +376,13 @@ function BrokerRow({
  * runtime execution. Runner start/stop are privileged surface fetches (`api.startLiveRunner` /
  * `api.stopLiveRunner`), never chat messages. Collapses to a compact toggle.
  */
-export const RunnerStatus = memo(function RunnerStatus({ status, unavailable, halted, onRefresh }: Props) {
+export const RunnerStatus = memo(function RunnerStatus({
+  status,
+  unavailable,
+  halted,
+  onRefresh,
+}: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
   if (unavailable) return null;
@@ -283,7 +390,9 @@ export const RunnerStatus = memo(function RunnerStatus({ status, unavailable, ha
 
   const isHalted = halted ?? status.global_halted;
   const anyRunning = status.brokers.some((b) => b.runner?.alive);
-  const authorizedCount = status.brokers.filter((b) => b.auth.oauth_token_present).length;
+  const authorizedCount = status.brokers.filter(
+    (b) => b.auth.oauth_token_present
+  ).length;
 
   return (
     <div className="grid gap-2">
@@ -291,33 +400,46 @@ export const RunnerStatus = memo(function RunnerStatus({ status, unavailable, ha
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="inline-flex max-w-full items-center gap-1.5 justify-self-start rounded-lg bg-primary/10 px-2.5 py-1 text-left text-xs font-medium text-primary transition-colors hover:bg-primary/15"
-        aria-label="Connector runtime status"
+        aria-label={t("runnerStatus.connectorRuntimeAria")}
         aria-expanded={open}
       >
         <Activity className="h-3 w-3 shrink-0" />
-        <span className="shrink-0">{i18n.t("runnerStatus.connectorRuntime")}</span>
+        <span className="shrink-0">{t("runnerStatus.connectorRuntime")}</span>
         <span className="truncate text-muted-foreground">
-          {authorizedCount > 0 ? `${authorizedCount} connected` : "no connector connected"}
+          {authorizedCount > 0
+            ? t("runnerStatus.connected", { count: authorizedCount })
+            : t("runnerStatus.noConnector")}
         </span>
         {anyRunning && !isHalted && (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
             <CircleDot className="h-2.5 w-2.5" />
-            running
+            {t("runnerStatus.running")}
           </span>
         )}
         {isHalted && (
           <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
             <OctagonX className="h-2.5 w-2.5" />
-            halted
+            {t("runnerStatus.halted")}
           </span>
         )}
-        <ChevronDown className={["h-3 w-3 shrink-0 transition-transform", open ? "rotate-180" : ""].join(" ")} aria-hidden="true" />
+        <ChevronDown
+          className={[
+            "h-3 w-3 shrink-0 transition-transform",
+            open ? "rotate-180" : "",
+          ].join(" ")}
+          aria-hidden="true"
+        />
       </button>
 
       {open && (
         <div className="grid gap-2 rounded-xl border border-primary/20 bg-background/95 p-3 shadow-sm">
           {status.brokers.map((broker) => (
-            <BrokerRow key={broker.auth.broker} broker={broker} halted={isHalted || broker.halted} onRefresh={onRefresh} />
+            <BrokerRow
+              key={broker.auth.broker}
+              broker={broker}
+              halted={isHalted || broker.halted}
+              onRefresh={onRefresh}
+            />
           ))}
         </div>
       )}

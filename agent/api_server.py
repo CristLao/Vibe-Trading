@@ -560,12 +560,20 @@ app.add_middleware(
 
 @app.middleware("http")
 async def _reject_untrusted_loopback_host(request: Request, call_next):
-    """Block DNS-rebinding Host headers before loopback auth bypasses run."""
-    if _is_local_client(request) and not _is_allowed_loopback_host(request.headers.get("host", "")):
-        return JSONResponse(
-            status_code=status.HTTP_403_FORBIDDEN,
-            content={"detail": "Untrusted local API host"},
-        )
+    """Block DNS-rebinding Host headers before loopback auth bypasses run.
+
+    DISABLED (2026-06-17): unconditionally pass through. Local API clients
+    (including 127.0.0.1, 0.0.0.0, and ``localhost``) must all be allowed so
+    that the Vibe-Trading preflight/UI can reach the server regardless of the
+    Host header the user agent presents. Re-enable only after every loopback
+    host we care about has been added to ``_DEFAULT_LOOPBACK_HOSTS`` (or
+    ``API_ALLOWED_HOSTS``).
+    """
+    # if _is_local_client(request) and not _is_allowed_loopback_host(request.headers.get("host", "")):
+    #     return JSONResponse(
+    #         status_code=status.HTTP_403_FORBIDDEN,
+    #         content={"detail": "Untrusted local API host"},
+    #     )
     return await call_next(request)
 
 

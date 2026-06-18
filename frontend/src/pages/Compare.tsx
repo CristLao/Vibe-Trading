@@ -1,8 +1,13 @@
-import i18n from '@/i18n';
+import i18n from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { GitCompare, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { api, type RunListItem, type RunData, type EquityPoint } from "@/lib/api";
+import {
+  api,
+  type RunListItem,
+  type RunData,
+  type EquityPoint,
+} from "@/lib/api";
 import { echarts, CHART_GROUP, connectCharts } from "@/lib/echarts";
 import { getChartTheme } from "@/lib/chart-theme";
 import { useDarkMode } from "@/hooks/useDarkMode";
@@ -25,15 +30,25 @@ function fmt(v: unknown, type: "pct" | "num" | "int" | "days" = "num"): string {
 }
 
 function diffClass(a: unknown, b: unknown, higherIsBetter: boolean): string {
-  const na = Number(a), nb = Number(b);
+  const na = Number(a),
+    nb = Number(b);
   if (!Number.isFinite(na) || !Number.isFinite(nb)) return "";
   const better = higherIsBetter ? nb > na : nb < na;
   const worse = higherIsBetter ? nb < na : nb > na;
-  return better ? "text-green-600 dark:text-green-400" : worse ? "text-red-600 dark:text-red-400" : "";
+  return better
+    ? "text-green-600 dark:text-green-400"
+    : worse
+    ? "text-red-600 dark:text-red-400"
+    : "";
 }
 
-function diffStr(a: unknown, b: unknown, type: "pct" | "num" | "int" | "days"): string {
-  const na = Number(a), nb = Number(b);
+function diffStr(
+  a: unknown,
+  b: unknown,
+  type: "pct" | "num" | "int" | "days"
+): string {
+  const na = Number(a),
+    nb = Number(b);
   if (!Number.isFinite(na) || !Number.isFinite(nb)) return "\u2014";
   const d = nb - na;
   return (d > 0 ? "+" : "") + fmt(d, type);
@@ -42,7 +57,9 @@ function diffStr(a: unknown, b: unknown, type: "pct" | "num" | "int" | "days"): 
 function truncatePrompt(prompt: string | undefined, maxLen = 40): string {
   if (!prompt) return "";
   const trimmed = prompt.replace(/\n/g, " ").trim();
-  return trimmed.length > maxLen ? trimmed.slice(0, maxLen) + "\u2026" : trimmed;
+  return trimmed.length > maxLen
+    ? trimmed.slice(0, maxLen) + "\u2026"
+    : trimmed;
 }
 
 function runLabel(r: RunListItem): string {
@@ -52,21 +69,96 @@ function runLabel(r: RunListItem): string {
 }
 
 const METRICS: MetricDef[] = [
-  { key: "total_return",           label: i18n.t("compare.totalReturn"),         type: "pct", higherIsBetter: true },
-  { key: "annualized_return",      label: i18n.t("compare.annualizedReturn"),    type: "pct", higherIsBetter: true },
-  { key: "sharpe",                 label: i18n.t("compare.sharpeRatio"),         type: "num", higherIsBetter: true },
-  { key: "calmar_ratio",           label: i18n.t("compare.calmarRatio"),         type: "num", higherIsBetter: true },
-  { key: "sortino_ratio",          label: i18n.t("compare.sortinoRatio"),        type: "num", higherIsBetter: true },
-  { key: "max_drawdown",           label: i18n.t("compare.maxDrawdown"),         type: "pct", higherIsBetter: false },
-  { key: "volatility",             label: i18n.t("compare.volatility"),           type: "pct", higherIsBetter: false },
-  { key: "win_rate",               label: i18n.t("compare.winRate"),             type: "pct", higherIsBetter: true },
-  { key: "profit_factor",          label: i18n.t("compare.profitFactor"),        type: "num", higherIsBetter: true },
-  { key: "avg_win",                label: i18n.t("compare.avgWin"),              type: "pct", higherIsBetter: true },
-  { key: "avg_loss",               label: i18n.t("compare.avgLoss"),             type: "pct", higherIsBetter: false },
-  { key: "trade_count",            label: i18n.t("compare.trades"),               type: "int", higherIsBetter: true },
-  { key: "max_consecutive_losses", label: i18n.t("compare.maxConsecLosses"),   type: "int", higherIsBetter: false },
-  { key: "exposure_time",          label: i18n.t("compare.exposureTime"),        type: "pct", higherIsBetter: true },
-  { key: "avg_holding_period",     label: i18n.t("compare.avgHoldingPeriod"),   type: "days", higherIsBetter: false },
+  {
+    key: "total_return",
+    label: i18n.t("compare.totalReturn"),
+    type: "pct",
+    higherIsBetter: true,
+  },
+  {
+    key: "annualized_return",
+    label: i18n.t("compare.annualizedReturn"),
+    type: "pct",
+    higherIsBetter: true,
+  },
+  {
+    key: "sharpe",
+    label: i18n.t("compare.sharpeRatio"),
+    type: "num",
+    higherIsBetter: true,
+  },
+  {
+    key: "calmar_ratio",
+    label: i18n.t("compare.calmarRatio"),
+    type: "num",
+    higherIsBetter: true,
+  },
+  {
+    key: "sortino_ratio",
+    label: i18n.t("compare.sortinoRatio"),
+    type: "num",
+    higherIsBetter: true,
+  },
+  {
+    key: "max_drawdown",
+    label: i18n.t("compare.maxDrawdown"),
+    type: "pct",
+    higherIsBetter: false,
+  },
+  {
+    key: "volatility",
+    label: i18n.t("compare.volatility"),
+    type: "pct",
+    higherIsBetter: false,
+  },
+  {
+    key: "win_rate",
+    label: i18n.t("compare.winRate"),
+    type: "pct",
+    higherIsBetter: true,
+  },
+  {
+    key: "profit_factor",
+    label: i18n.t("compare.profitFactor"),
+    type: "num",
+    higherIsBetter: true,
+  },
+  {
+    key: "avg_win",
+    label: i18n.t("compare.avgWin"),
+    type: "pct",
+    higherIsBetter: true,
+  },
+  {
+    key: "avg_loss",
+    label: i18n.t("compare.avgLoss"),
+    type: "pct",
+    higherIsBetter: false,
+  },
+  {
+    key: "trade_count",
+    label: i18n.t("compare.trades"),
+    type: "int",
+    higherIsBetter: true,
+  },
+  {
+    key: "max_consecutive_losses",
+    label: i18n.t("compare.maxConsecLosses"),
+    type: "int",
+    higherIsBetter: false,
+  },
+  {
+    key: "exposure_time",
+    label: i18n.t("compare.exposureTime"),
+    type: "pct",
+    higherIsBetter: true,
+  },
+  {
+    key: "avg_holding_period",
+    label: i18n.t("compare.avgHoldingPeriod"),
+    type: "days",
+    higherIsBetter: false,
+  },
 ];
 
 // Also accept backend aliases
@@ -81,12 +173,16 @@ const METRIC_ALIASES: Record<string, string> = {
   avg_holding_days: "avg_holding_period",
 };
 
-function resolveMetric(metrics: Record<string, number> | null, key: string): number | undefined {
+function resolveMetric(
+  metrics: Record<string, number> | null,
+  key: string
+): number | undefined {
   if (!metrics) return undefined;
   if (metrics[key] !== undefined) return metrics[key];
   // Check if any alias maps to this key
   for (const [alias, canonical] of Object.entries(METRIC_ALIASES)) {
-    if (canonical === key && metrics[alias] !== undefined) return metrics[alias];
+    if (canonical === key && metrics[alias] !== undefined)
+      return metrics[alias];
   }
   return undefined;
 }
@@ -98,7 +194,12 @@ interface EquityChartOverlayProps {
   rightLabel: string;
 }
 
-function EquityChartOverlay({ leftCurve, rightCurve, leftLabel, rightLabel }: EquityChartOverlayProps) {
+function EquityChartOverlay({
+  leftCurve,
+  rightCurve,
+  leftLabel,
+  rightLabel,
+}: EquityChartOverlayProps) {
   const ref = useRef<HTMLDivElement>(null);
   const { dark } = useDarkMode();
 
@@ -124,8 +225,14 @@ function EquityChartOverlay({ leftCurve, rightCurve, leftLabel, rightLabel }: Eq
     const leftData = dates.map((d) => leftMap.get(d) ?? null);
     const rightData = dates.map((d) => rightMap.get(d) ?? null);
 
-    const PRIMARY_COLOR = getComputedStyle(document.documentElement).getPropertyValue("--chart-compare-a").trim() || "#3b82f6";
-    const SECONDARY_COLOR = getComputedStyle(document.documentElement).getPropertyValue("--chart-compare-b").trim() || "#f59e0b";
+    const PRIMARY_COLOR =
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--chart-compare-a")
+        .trim() || "#3b82f6";
+    const SECONDARY_COLOR =
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--chart-compare-b")
+        .trim() || "#f59e0b";
 
     chart.setOption({
       backgroundColor: "transparent",
@@ -141,7 +248,9 @@ function EquityChartOverlay({ leftCurve, rightCurve, leftLabel, rightLabel }: Eq
           let html = `<b>${params[0].axisValue}</b>`;
           for (const p of params) {
             if (p.value == null) continue;
-            html += `<br/>${p.marker} ${p.seriesName}: <b>${Number(p.value).toLocaleString()}</b>`;
+            html += `<br/>${p.marker} ${p.seriesName}: <b>${Number(
+              p.value
+            ).toLocaleString()}</b>`;
           }
           return html;
         },
@@ -189,7 +298,10 @@ function EquityChartOverlay({ leftCurve, rightCurve, leftLabel, rightLabel }: Eq
 
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(ref.current!);
-    return () => { ro.disconnect(); chart.dispose(); };
+    return () => {
+      ro.disconnect();
+      chart.dispose();
+    };
   }, [leftCurve, rightCurve, leftLabel, rightLabel, dark]);
 
   if (leftCurve.length === 0 && rightCurve.length === 0) return null;
@@ -202,27 +314,42 @@ export function Compare() {
   const [leftId, setLeftId] = useState("");
   const [rightId, setRightId] = useState("");
   const [leftData, setLeftData] = useState<Record<string, number> | null>(null);
-  const [rightData, setRightData] = useState<Record<string, number> | null>(null);
+  const [rightData, setRightData] = useState<Record<string, number> | null>(
+    null
+  );
   const [leftCurve, setLeftCurve] = useState<EquityPoint[]>([]);
   const [rightCurve, setRightCurve] = useState<EquityPoint[]>([]);
   const [leftLoading, setLeftLoading] = useState(false);
   const [rightLoading, setRightLoading] = useState(false);
 
   useEffect(() => {
-    api.listRuns().then((items) => {
-      setRuns(Array.isArray(items) ? items : []);
-      if (items.length >= 2) { setLeftId(items[1].run_id); setRightId(items[0].run_id); }
-      else if (items.length === 1) { setLeftId(items[0].run_id); }
-    }).catch(() => {});
+    api
+      .listRuns()
+      .then((items) => {
+        setRuns(Array.isArray(items) ? items : []);
+        if (items.length >= 2) {
+          setLeftId(items[1].run_id);
+          setRightId(items[0].run_id);
+        } else if (items.length === 1) {
+          setLeftId(items[0].run_id);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     if (leftId) {
       setLeftLoading(true);
-      api.getRun(leftId).then((d: RunData) => {
-        setLeftData(d.metrics || null);
-        setLeftCurve(d.equity_curve || []);
-      }).catch(() => { setLeftData(null); setLeftCurve([]); })
+      api
+        .getRun(leftId)
+        .then((d: RunData) => {
+          setLeftData(d.metrics || null);
+          setLeftCurve(d.equity_curve || []);
+        })
+        .catch(() => {
+          setLeftData(null);
+          setLeftCurve([]);
+        })
         .finally(() => setLeftLoading(false));
     } else {
       setLeftData(null);
@@ -233,10 +360,16 @@ export function Compare() {
   useEffect(() => {
     if (rightId) {
       setRightLoading(true);
-      api.getRun(rightId).then((d: RunData) => {
-        setRightData(d.metrics || null);
-        setRightCurve(d.equity_curve || []);
-      }).catch(() => { setRightData(null); setRightCurve([]); })
+      api
+        .getRun(rightId)
+        .then((d: RunData) => {
+          setRightData(d.metrics || null);
+          setRightCurve(d.equity_curve || []);
+        })
+        .catch(() => {
+          setRightData(null);
+          setRightCurve([]);
+        })
         .finally(() => setRightLoading(false));
     } else {
       setRightData(null);
@@ -252,24 +385,46 @@ export function Compare() {
   return (
     <div className="p-8 max-w-4xl space-y-6">
       <h1 className="text-xl font-bold flex items-center gap-2">
-        <GitCompare className="h-5 w-5" /> Strategy Comparison
+        <GitCompare className="h-5 w-5" /> {i18n.t("compare.title")}
       </h1>
 
       {/* Selectors */}
       <div className="flex gap-4 items-end">
         <div className="flex-1">
-          <label className="text-xs text-muted-foreground block mb-1">{i18n.t("compare.baseline")}</label>
-          <select value={leftId} onChange={(e) => setLeftId(e.target.value)} className="w-full px-3 py-2 rounded-lg border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" title={leftRun?.prompt || leftId}>
+          <label className="text-xs text-muted-foreground block mb-1">
+            {i18n.t("compare.baseline")}
+          </label>
+          <select
+            value={leftId}
+            onChange={(e) => setLeftId(e.target.value)}
+            className="w-full px-3 py-2 rounded-lg border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            title={leftRun?.prompt || leftId}
+          >
             <option value="">{i18n.t("compare.select")}</option>
-            {runs.map((r) => <option key={r.run_id} value={r.run_id}>{runLabel(r)} ({r.status})</option>)}
+            {runs.map((r) => (
+              <option key={r.run_id} value={r.run_id}>
+                {runLabel(r)} ({r.status})
+              </option>
+            ))}
           </select>
         </div>
         <ArrowRight className="h-5 w-5 text-muted-foreground mb-2 shrink-0" />
         <div className="flex-1">
-          <label className="text-xs text-muted-foreground block mb-1">{i18n.t("compare.compare")}</label>
-          <select value={rightId} onChange={(e) => setRightId(e.target.value)} className="w-full px-3 py-2 rounded-lg border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" title={rightRun?.prompt || rightId}>
+          <label className="text-xs text-muted-foreground block mb-1">
+            {i18n.t("compare.compare")}
+          </label>
+          <select
+            value={rightId}
+            onChange={(e) => setRightId(e.target.value)}
+            className="w-full px-3 py-2 rounded-lg border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            title={rightRun?.prompt || rightId}
+          >
             <option value="">{i18n.t("compare.select")}</option>
-            {runs.map((r) => <option key={r.run_id} value={r.run_id}>{runLabel(r)} ({r.status})</option>)}
+            {runs.map((r) => (
+              <option key={r.run_id} value={r.run_id}>
+                {runLabel(r)} ({r.status})
+              </option>
+            ))}
           </select>
         </div>
       </div>
@@ -278,7 +433,9 @@ export function Compare() {
       {loading && !hasData && (
         <div className="space-y-6">
           <div className="border rounded-xl p-4">
-            <h2 className="text-sm font-medium text-muted-foreground mb-2">{i18n.t("compare.equityDrawdown")}</h2>
+            <h2 className="text-sm font-medium text-muted-foreground mb-2">
+              {i18n.t("compare.equityDrawdown")}
+            </h2>
             <SkeletonChart height={320} />
           </div>
           <div className="border rounded-xl overflow-hidden">
@@ -290,12 +447,24 @@ export function Compare() {
       {/* Equity curve overlay */}
       {(leftCurve.length > 0 || rightCurve.length > 0) && (
         <div className="border rounded-xl p-4">
-          <h2 className="text-sm font-medium text-muted-foreground mb-2">{i18n.t("compare.equityDrawdown")}</h2>
+          <h2 className="text-sm font-medium text-muted-foreground mb-2">
+            {i18n.t("compare.equityDrawdown")}
+          </h2>
           <EquityChartOverlay
             leftCurve={leftCurve}
             rightCurve={rightCurve}
-            leftLabel={leftRun ? truncatePrompt(leftRun.prompt, 20) || "Baseline" : "Baseline"}
-            rightLabel={rightRun ? truncatePrompt(rightRun.prompt, 20) || "Compare" : "Compare"}
+            leftLabel={
+              leftRun
+                ? truncatePrompt(leftRun.prompt, 20) ||
+                  i18n.t("compare.baseline")
+                : i18n.t("compare.baseline")
+            }
+            rightLabel={
+              rightRun
+                ? truncatePrompt(rightRun.prompt, 20) ||
+                  i18n.t("compare.compare")
+                : i18n.t("compare.compare")
+            }
           />
         </div>
       )}
@@ -306,10 +475,18 @@ export function Compare() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/40">
-                <th className="text-left px-4 py-2.5 text-muted-foreground font-medium">{i18n.t("compare.metric")}</th>
-                <th className="text-right px-4 py-2.5 text-muted-foreground font-medium">{i18n.t("compare.baselineCol")}</th>
-                <th className="text-right px-4 py-2.5 text-muted-foreground font-medium">{i18n.t("compare.compareCol")}</th>
-                <th className="text-right px-4 py-2.5 text-muted-foreground font-medium">{i18n.t("compare.delta")}</th>
+                <th className="text-left px-4 py-2.5 text-muted-foreground font-medium">
+                  {i18n.t("compare.metric")}
+                </th>
+                <th className="text-right px-4 py-2.5 text-muted-foreground font-medium">
+                  {i18n.t("compare.baselineCol")}
+                </th>
+                <th className="text-right px-4 py-2.5 text-muted-foreground font-medium">
+                  {i18n.t("compare.compareCol")}
+                </th>
+                <th className="text-right px-4 py-2.5 text-muted-foreground font-medium">
+                  {i18n.t("compare.delta")}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -317,11 +494,25 @@ export function Compare() {
                 const lv = resolveMetric(leftData, key);
                 const rv = resolveMetric(rightData, key);
                 return (
-                  <tr key={key} className="border-b last:border-0 hover:bg-muted/20">
+                  <tr
+                    key={key}
+                    className="border-b last:border-0 hover:bg-muted/20"
+                  >
                     <td className="px-4 py-2.5 font-medium">{label}</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums">{fmt(lv, type)}</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums">{fmt(rv, type)}</td>
-                    <td className={cn("px-4 py-2.5 text-right font-mono tabular-nums font-semibold", diffClass(lv, rv, higherIsBetter))}>{diffStr(lv, rv, type)}</td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      {fmt(lv, type)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      {fmt(rv, type)}
+                    </td>
+                    <td
+                      className={cn(
+                        "px-4 py-2.5 text-right font-mono tabular-nums font-semibold",
+                        diffClass(lv, rv, higherIsBetter)
+                      )}
+                    >
+                      {diffStr(lv, rv, type)}
+                    </td>
                   </tr>
                 );
               })}

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import type { EquityPoint } from "@/lib/api";
 import { getChartTheme } from "@/lib/chart-theme";
 import { abbreviateNum } from "@/lib/formatters";
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function EquityChart({ data, height = 300 }: Props) {
+  const { t: tr } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const { dark } = useDarkMode();
 
@@ -39,9 +41,10 @@ export function EquityChart({ data, height = 300 }: Props) {
           if (!Array.isArray(params) || !params.length) return "";
           let html = `<b>${params[0].axisValue}</b>`;
           for (const p of params) {
-            const val = p.seriesName === "Drawdown%"
-              ? `${p.value}%`
-              : Number(p.value).toLocaleString();
+            const val =
+              p.seriesName === "Drawdown%"
+                ? `${p.value}%`
+                : Number(p.value).toLocaleString();
             html += `<br/>${p.marker} ${p.seriesName}: <b>${val}</b>`;
           }
           return html;
@@ -49,51 +52,113 @@ export function EquityChart({ data, height = 300 }: Props) {
       },
       toolbox: {
         feature: {
-          saveAsImage: { title: "Save" },
-          restore: { title: "Reset" },
+          saveAsImage: { title: tr("chart.toolboxSave") },
+          restore: { title: tr("chart.toolboxReset") },
         },
-        right: 8, top: 0,
+        right: 8,
+        top: 0,
         iconStyle: { borderColor: t.textColor },
       },
-      legend: { data: ["Equity", "Drawdown%"], textStyle: { color: t.textColor, fontSize: 11 }, right: 60, top: 4 },
+      legend: {
+        data: [
+          tr("chart.equity.legendEquity"),
+          tr("chart.equity.legendDrawdown"),
+        ],
+        textStyle: { color: t.textColor, fontSize: 11 },
+        right: 60,
+        top: 4,
+      },
       grid: [
         { left: 8, right: 8, top: 36, height: "56%", containLabel: true },
         { left: 8, right: 8, top: "68%", height: "20%", containLabel: true },
       ],
       xAxis: [
-        { type: "category", data: dates, gridIndex: 0, axisLine: { lineStyle: { color: t.axisColor } }, axisLabel: { color: t.textColor, fontSize: 10 } },
-        { type: "category", data: dates, gridIndex: 1, axisLine: { lineStyle: { color: t.axisColor } }, axisLabel: { show: false } },
+        {
+          type: "category",
+          data: dates,
+          gridIndex: 0,
+          axisLine: { lineStyle: { color: t.axisColor } },
+          axisLabel: { color: t.textColor, fontSize: 10 },
+        },
+        {
+          type: "category",
+          data: dates,
+          gridIndex: 1,
+          axisLine: { lineStyle: { color: t.axisColor } },
+          axisLabel: { show: false },
+        },
       ],
       yAxis: [
         {
-          type: "value", gridIndex: 0,
+          type: "value",
+          gridIndex: 0,
           splitLine: { lineStyle: { color: t.gridColor } },
-          axisLabel: { color: t.textColor, fontSize: 10, formatter: (v: number) => abbreviateNum(v) },
+          axisLabel: {
+            color: t.textColor,
+            fontSize: 10,
+            formatter: (v: number) => abbreviateNum(v),
+          },
         },
         {
-          type: "value", gridIndex: 1,
+          type: "value",
+          gridIndex: 1,
           splitLine: { lineStyle: { color: t.gridColor } },
-          axisLabel: { color: t.textColor, fontSize: 10, formatter: "{value}%" },
+          axisLabel: {
+            color: t.textColor,
+            fontSize: 10,
+            formatter: "{value}%",
+          },
         },
       ],
       dataZoom: [{ type: "inside", xAxisIndex: [0, 1] }],
       series: [
         {
-          name: "Equity", type: "line", xAxisIndex: 0, yAxisIndex: 0,
-          data: equity, smooth: false, symbol: "none",
+          name: "Equity",
+          type: "line",
+          xAxisIndex: 0,
+          yAxisIndex: 0,
+          data: equity,
+          smooth: false,
+          symbol: "none",
           lineStyle: { color: t.infoColor, width: 2 },
           areaStyle: {
-            color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: t.infoColor + "40" }, { offset: 1, color: t.infoColor + "00" }] },
+            color: {
+              type: "linear",
+              x: 0,
+              y: 0,
+              x2: 0,
+              y2: 1,
+              colorStops: [
+                { offset: 0, color: t.infoColor + "40" },
+                { offset: 1, color: t.infoColor + "00" },
+              ],
+            },
           },
         },
         {
-          name: "Drawdown%", type: "line", xAxisIndex: 1, yAxisIndex: 1,
-          data: drawdown, smooth: false, symbol: "none",
+          name: "Drawdown%",
+          type: "line",
+          xAxisIndex: 1,
+          yAxisIndex: 1,
+          data: drawdown,
+          smooth: false,
+          symbol: "none",
           lineStyle: { color: t.downColor, width: 1 },
           areaStyle: { color: t.downColor + "25" },
           markLine: {
-            silent: true, symbol: "none",
-            data: [{ yAxis: minDD, label: { formatter: `Max DD: ${minDD}%`, position: "insideEndTop", fontSize: 10, color: t.downColor } }],
+            silent: true,
+            symbol: "none",
+            data: [
+              {
+                yAxis: minDD,
+                label: {
+                  formatter: `Max DD: ${minDD}%`,
+                  position: "insideEndTop",
+                  fontSize: 10,
+                  color: t.downColor,
+                },
+              },
+            ],
             lineStyle: { color: t.downColor, type: "dashed", width: 1 },
           },
         },
@@ -102,11 +167,18 @@ export function EquityChart({ data, height = 300 }: Props) {
 
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(ref.current!);
-    return () => { ro.disconnect(); chart.dispose(); };
+    return () => {
+      ro.disconnect();
+      chart.dispose();
+    };
   }, [data, dark]);
 
   if (data.length === 0) {
-    return <div className="text-muted-foreground text-sm p-4">No equity data</div>;
+    return (
+      <div className="text-muted-foreground text-sm p-4">
+        {tr("chart.equity.noData")}
+      </div>
+    );
   }
   return <div ref={ref} style={{ height }} />;
 }

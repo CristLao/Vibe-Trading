@@ -67,6 +67,16 @@ agent/tests/e2e_backtest/
 dist/
 build/
 
+# Runtime / dev artifacts (not source)
+.vibe-server.err.log
+.vibe-server.out.log
+.python-version
+vt-*.png
+vt-proof.png
+vt-step1.png
+vt-step2-home.png
+vt-step3-settings.png
+
 # Local demo videos (too large for git; link to external host instead)
 assets/*.mp4
 

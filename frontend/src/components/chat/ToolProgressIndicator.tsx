@@ -1,4 +1,5 @@
 import { useRef, type JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ProgressBar } from "@/components/chat/ProgressBar";
@@ -64,31 +65,50 @@ interface RowProps {
   eta: number | null;
 }
 
-function ToolRow({ entry, stepIndex, totalSteps, isHeader, connector = "none", eta }: RowProps): JSX.Element {
+function ToolRow({
+  entry,
+  stepIndex,
+  totalSteps,
+  isHeader,
+  connector = "none",
+  eta,
+}: RowProps): JSX.Element {
+  const { t } = useTranslation();
   const progress = entry.progress;
-  const hasDeterminate = !!(progress && typeof progress.current === "number" && typeof progress.total === "number" && progress.total > 0);
+  const hasDeterminate = !!(
+    progress &&
+    typeof progress.current === "number" &&
+    typeof progress.total === "number" &&
+    progress.total > 0
+  );
   const stage = progress?.stage || "";
   const message = progress?.message || "";
 
-  const icon = entry.status === "error"
-    ? <XCircle className="h-3 w-3 text-danger shrink-0" />
-    : entry.status === "ok"
-      ? <CheckCircle2 className="h-3 w-3 text-success shrink-0" />
-      : hasDeterminate
-        ? <ProgressRing current={progress!.current!} total={progress!.total!} />
-        : <Loader2 className="h-3 w-3 animate-spin text-primary shrink-0" />;
+  const icon =
+    entry.status === "error" ? (
+      <XCircle className="h-3 w-3 text-danger shrink-0" />
+    ) : entry.status === "ok" ? (
+      <CheckCircle2 className="h-3 w-3 text-success shrink-0" />
+    ) : hasDeterminate ? (
+      <ProgressRing current={progress!.current!} total={progress!.total!} />
+    ) : (
+      <Loader2 className="h-3 w-3 animate-spin text-primary shrink-0" />
+    );
 
   const localized = localizeToolName(entry.tool);
   const stepLabel = isHeader
-    ? `${totalSteps} tools running`
-    : `Step ${stepIndex} · ${localized}`;
+    ? t("toolProgress.toolsRunning", { count: totalSteps })
+    : t("toolProgress.step", { index: stepIndex, name: localized });
 
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-x-2 gap-y-0.5 text-xs min-w-0">
       {/* Primary row */}
       <div className="flex items-center gap-2 min-w-0 sm:flex-none">
         {connector !== "none" && (
-          <span className="text-border/60 shrink-0 w-3 text-center" aria-hidden="true">
+          <span
+            className="text-border/60 shrink-0 w-3 text-center"
+            aria-hidden="true"
+          >
             {connector === "branch" ? "├" : "└"}
           </span>
         )}
@@ -101,10 +121,12 @@ function ToolRow({ entry, stepIndex, totalSteps, isHeader, connector = "none", e
         )}
       </div>
       {/* Secondary row: stage + progress bar (+ ETA) */}
-      {(progress && (hasDeterminate || stage)) && (
+      {progress && (hasDeterminate || stage) && (
         <div className="flex items-center gap-2 min-w-0 sm:flex-1">
           {stage && (
-            <span className="text-foreground text-xs shrink-0 truncate max-w-[40%]">{stage}</span>
+            <span className="text-foreground text-xs shrink-0 truncate max-w-[40%]">
+              {stage}
+            </span>
           )}
           {hasDeterminate && (
             <ProgressBar
@@ -118,7 +140,7 @@ function ToolRow({ entry, stepIndex, totalSteps, isHeader, connector = "none", e
           )}
           {eta != null && (
             <span className="text-[10px] text-muted-foreground/70 tabular-nums shrink-0">
-              ~{eta}s left
+              {t("toolProgress.etaLeft", { seconds: eta })}
             </span>
           )}
         </div>
@@ -141,7 +163,10 @@ interface Props {
 
 const MAX_VISIBLE = 3;
 
-export function ToolProgressIndicator({ toolCalls }: Props): JSX.Element | null {
+export function ToolProgressIndicator({
+  toolCalls,
+}: Props): JSX.Element | null {
+  const { t } = useTranslation();
   // Per-tool ETA samples (mutable across renders, not state to avoid re-renders).
   const etaSamplesRef = useRef<Map<string, EtaSample>>(new Map());
 
@@ -153,7 +178,8 @@ export function ToolProgressIndicator({ toolCalls }: Props): JSX.Element | null 
   /* ---------- compute ETA for each running tool ---------- */
   const computeEta = (tc: ToolCallEntry): number | null => {
     const p = tc.progress;
-    if (!p || typeof p.current !== "number" || typeof p.total !== "number") return null;
+    if (!p || typeof p.current !== "number" || typeof p.total !== "number")
+      return null;
     if (p.total <= 0) return null;
     const stage = p.stage || "";
     const samples = etaSamplesRef.current;
@@ -188,9 +214,11 @@ export function ToolProgressIndicator({ toolCalls }: Props): JSX.Element | null 
   // We still inspect entire toolCalls so an earlier error in this turn shows
   // through the aggregate.
   const anyError = toolCalls.some((tc) => tc.status === "error");
-  const aggregateIcon = anyError
-    ? <XCircle className="h-3 w-3 text-danger shrink-0" />
-    : <Loader2 className="h-3 w-3 animate-spin text-primary shrink-0" />;
+  const aggregateIcon = anyError ? (
+    <XCircle className="h-3 w-3 text-danger shrink-0" />
+  ) : (
+    <Loader2 className="h-3 w-3 animate-spin text-primary shrink-0" />
+  );
 
   // Display rule: ≤3 running → show all; >3 → first 2 + "… +N more".
   const showAll = running.length <= MAX_VISIBLE;
@@ -229,7 +257,9 @@ export function ToolProgressIndicator({ toolCalls }: Props): JSX.Element | null 
       {/* Header row */}
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         {aggregateIcon}
-        <span className="text-foreground">{running.length} tools running</span>
+        <span className="text-foreground">
+          {t("toolProgress.toolsRunning", { count: running.length })}
+        </span>
       </div>
       {/* Indented rows */}
       <div className="pl-4 space-y-1">
@@ -239,14 +269,21 @@ export function ToolProgressIndicator({ toolCalls }: Props): JSX.Element | null 
             entry={tc}
             stepIndex={toolCalls.indexOf(tc) + 1}
             totalSteps={running.length}
-            connector={i === rows.length - 1 && overflow === 0 ? "end" : "branch"}
+            connector={
+              i === rows.length - 1 && overflow === 0 ? "end" : "branch"
+            }
             eta={computeEta(tc)}
           />
         ))}
         {overflow > 0 && (
           <div className="flex items-center gap-2 text-[10px] text-muted-foreground/60">
-            <span className="text-border/60 shrink-0 w-3 text-center" aria-hidden="true">└</span>
-            <span>… +{overflow} more</span>
+            <span
+              className="text-border/60 shrink-0 w-3 text-center"
+              aria-hidden="true"
+            >
+              └
+            </span>
+            <span>{t("toolProgress.overflowMore", { count: overflow })}</span>
           </div>
         )}
       </div>

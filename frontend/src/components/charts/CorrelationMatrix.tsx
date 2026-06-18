@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { echarts } from "@/lib/echarts";
 import { getChartTheme } from "@/lib/chart-theme";
 
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function CorrelationMatrix({ labels, matrix, height = 500 }: Props) {
+  const { t: tr } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -39,10 +41,18 @@ export function CorrelationMatrix({ labels, matrix, height = 500 }: Props) {
         formatter: (params: unknown) => {
           const p = params as { data: [number, number, number] };
           const [x, y, v] = p.data;
-          return `<b>${labels[x]}</b> vs <b>${labels[y]}</b><br/>r = <b>${v.toFixed(4)}</b>`;
+          return `<b>${labels[x]}</b> vs <b>${
+            labels[y]
+          }</b><br/>r = <b>${v.toFixed(4)}</b>`;
         },
       },
-      grid: { left: "3%", right: "8%", top: "8%", bottom: "12%", containLabel: true },
+      grid: {
+        left: "3%",
+        right: "8%",
+        top: "8%",
+        bottom: "12%",
+        containLabel: true,
+      },
       xAxis: {
         type: "category",
         data: labels,
@@ -72,12 +82,22 @@ export function CorrelationMatrix({ labels, matrix, height = 500 }: Props) {
         top: "center",
         textStyle: { color: t.textColor, fontSize: 11 },
         inRange: {
-          color: ["#2166ac", "#4393c3", "#92c5de", "#d1e5f0", "#f7f7f7", "#fddbc7", "#f4a582", "#d6604d", "#b2182b"],
+          color: [
+            "#2166ac",
+            "#4393c3",
+            "#92c5de",
+            "#d1e5f0",
+            "#f7f7f7",
+            "#fddbc7",
+            "#f4a582",
+            "#d6604d",
+            "#b2182b",
+          ],
         },
       },
       series: [
         {
-          name: "Correlation",
+          name: tr("chart.correlation.seriesName"),
           type: "heatmap",
           data,
           label: {
@@ -98,11 +118,18 @@ export function CorrelationMatrix({ labels, matrix, height = 500 }: Props) {
 
     const ro = new ResizeObserver(() => chart.resize());
     ro.observe(ref.current!);
-    return () => { ro.disconnect(); chart.dispose(); };
+    return () => {
+      ro.disconnect();
+      chart.dispose();
+    };
   }, [labels, matrix]);
 
   if (labels.length === 0) {
-    return <div className="text-muted-foreground text-sm p-4">No correlation data</div>;
+    return (
+      <div className="text-muted-foreground text-sm p-4">
+        {tr("chart.correlation.noData")}
+      </div>
+    );
   }
   return <div ref={ref} style={{ height }} />;
 }
